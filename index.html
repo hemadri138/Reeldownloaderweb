@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ReelGrabber - Free Instagram Reel Downloader</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #333;
+        }
+        .container {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+        }
+        h1 {
+            color: #667eea;
+            margin-bottom: 1rem;
+            font-size: 1.8rem;
+        }
+        p {
+            margin-bottom: 2rem;
+            opacity: 0.8;
+        }
+        input[type="url"] {
+            width: 100%;
+            padding: 1rem;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+            margin-bottom: 1rem;
+            transition: border-color 0.3s;
+        }
+        input[type="url"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: transform 0.2s;
+            width: 100%;
+        }
+        button:hover {
+            transform: translateY(-2px);
+        }
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .download-link {
+            margin-top: 1rem;
+            display: none;
+            text-align: left;
+        }
+        .download-link a {
+            display: inline-block;
+            background: #28a745;
+            color: white;
+            padding: 0.8rem 1.5rem;
+            text-decoration: none;
+            border-radius: 5px;
+            margin-top: 0.5rem;
+        }
+        .download-link a:hover {
+            background: #218838;
+        }
+        .download-link img {
+            max-width: 100%;
+            margin-top: 10px;
+            border-radius: 8px;
+        }
+        .warning {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            color: #856404;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-top: 1rem;
+            font-size: 0.9rem;
+        }
+        .error {
+            color: #dc3545;
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-top: 1rem;
+        }
+        .retry-link {
+            background: #007bff;
+            color: white;
+            padding: 0.5rem 1rem;
+            text-decoration: none;
+            border-radius: 5px;
+            display: inline-block;
+            margin-top: 0.5rem;
+        }
+        .retry-link:hover {
+            background: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>ReelGrabber</h1>
+        <p>Paste an Instagram Reel URL below to download it in HD. Fast & free!</p>
+        
+        <input type="url" id="reelUrl" placeholder="https://www.instagram.com/reel/ABC123..." required>
+        
+        <button onclick="downloadReel()">Download Reel</button>
+        
+        <div id="result" class="download-link"></div>
+        
+        <div class="warning">
+            <strong>Disclaimer:</strong> Educational use only. Respect Instagram's ToS and creators' rights—downloads for personal, non-commercial use.
+        </div>
+    </div>
+
+    <script>
+        let retryTimeout; // For delaying retries
+        
+        function downloadReel(retry = false) {
+            const urlInput = document.getElementById('reelUrl');
+            const resultDiv = document.getElementById('result');
+            const button = document.querySelector('button');
+            
+            if (!urlInput.value.trim()) {
+                alert('Whoops! Enter a valid Reel URL first.');
+                return;
+            }
+            
+            resultDiv.innerHTML = ''; // Clear previous results
+            resultDiv.style.display = 'none';
+            button.disabled = true;
+            button.textContent = retry ? 'Retrying...' : 'Fetching...';
+            
+            // Call your live Render backend
+            fetch('https://reel-downloader-bg25.onrender.com/download', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url: urlInput.value })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    resultDiv.innerHTML = `
+                        <p>Got it! <strong>${data.title || 'Unknown Reel'}</strong></p>
+                        <a href="${data.video_url}" download="instagram_reel.mp4">Download MP4 (HD)</a>
+                        ${data.thumbnail ? `<br><img src="${data.thumbnail}" alt="Thumbnail" loading="lazy">` : ''}
+                        <p style="font-size:0.8rem; opacity:0.7; margin-top:1rem;">Direct link expires soon—download now!</p>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<div class="error"><p>Oops! ${data.error || 'Something went wrong.'}</p></div>`;
+                }
+                resultDiv.style.display = 'block';
+            })
+            .catch(error => {
+                resultDiv.innerHTML = `
+                    <div class="error">
+                        <p>Network hiccup: ${error.message}. Backend might be waking up (Render sleeps after idle).</p>
+                        <a href="#" class="retry-link" onclick="retryDownload(event)">Retry in 5s</a>
+                    </div>
+                `;
+                resultDiv.style.display = 'block';
+            })
+            .finally(() => {
+                button.disabled = false;
+                button.textContent = 'Download Another';
+            });
+        }
+        
+        function retryDownload(e) {
+            e.preventDefault();
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = '<p>Waiting 5 seconds for backend to wake...</p>';
+            
+            // Clear any existing timeout
+            if (retryTimeout) clearTimeout(retryTimeout);
+            
+            retryTimeout = setTimeout(() => {
+                downloadReel(true);
+            }, 5000);
+        }
+        
+        // Bonus: Allow Enter key to submit
+        document.getElementById('reelUrl').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                downloadReel();
+            }
+        });
+    </script>
+</body>
+</html>
